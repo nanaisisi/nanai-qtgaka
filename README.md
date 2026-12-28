@@ -25,3 +25,9 @@ ctest --test-dir build --output-on-failure
 ```
 
 Qt 6 が導入済みの環境では `-DNANAI_QTGAKA_BUILD_QT_ADAPTER=ON` で極薄 Qt アダプタもビルドできます。
+
+## ライセンス・帰属
+
+- **本リポジトリ独自の C11 コア・テスト・Qt アダプタコード**: [MIT License](LICENSE-MIT) または [Apache License, Version 2.0](LICENSE-APACHE) のデュアルライセンス。
+- **Qt 6 ライブラリ境界**: オープンソース版 Qt 6（LGPLv3）を使用する場合、極薄アダプタ（`src/qt_adapter/`）は動的リンク前提とし、LGPLv3 ライセンス表記と relink 可能性を維持します（詳細は [docs/safety-and-coding.md](docs/safety-and-coding.md)）。
+- **参照仕様書（UKADOC）**: さくらスクリプト・SHIORI 等の伺か仕様参照元は **UKADOC project**（[UKADOC Spec](https://ukatech.shillest.net/ukadoc-spec/) / [SSP ヘルプ (`ukadoc-ssp`)](https://ukatech.shillest.net/ukadoc-ssp/)、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ja)）です。SSP 本体は C.Ponapalt / DOIchan! 著作のフリーウェア（[SSP の基本情報](https://github.com/ukatech/ukadoc-ssp/blob/main/about/ssp.md)）。
