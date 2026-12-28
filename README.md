@@ -26,6 +26,14 @@ ctest --test-dir build --output-on-failure
 
 Qt 6 が導入済みの環境では `-DNANAI_QTGAKA_BUILD_QT_ADAPTER=ON` で極薄 Qt アダプタもビルドできます。
 
+### 依存ライセンス検出・検証
+
+```powershell
+node .\scripts\generate-licenses.mjs --strict
+```
+
+`CMakeLists.txt` の外部パッケージ宣言・全 C/C++ ソースの `#include <...>`（コアの純 C11 依存ゼロ・`<stdlib.h>` 非使用確認）・`third_party/` の有無を自動監査し、[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) および [docs/third-party-licenses.json](docs/third-party-licenses.json) を生成します。
+
 ## ライセンス・帰属
 
 - **本リポジトリ独自の C11 コア・テスト・Qt アダプタコード**: [MIT License](LICENSE-MIT) または [Apache License, Version 2.0](LICENSE-APACHE) のデュアルライセンス。
