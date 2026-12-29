@@ -81,6 +81,9 @@ if(NANAI_QTGAKA_BUILD_QT_ADAPTER)
     add_executable(nanai_qtgaka_qt
         src/qt_adapter/main.cpp
     )
+    set_target_properties(nanai_qtgaka_qt PROPERTIES
+        WIN32_EXECUTABLE TRUE
+    )
     target_link_libraries(nanai_qtgaka_qt PRIVATE
         nanai_qtgaka_core
         nanai_qtgaka_shiori_min

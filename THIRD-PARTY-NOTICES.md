@@ -7,7 +7,7 @@ It verifies that the strict C11 core (`libnanai_qtgaka_core` and `libnanai_qtgak
 
 - **Core Third-Party Dependencies**: `0` (pure C11 standard library headers only)
 - **Core Standard Headers Used**: `<stdalign.h>`, `<stdbool.h>`, `<stddef.h>`, `<stdint.h>`
-- **Optional Qt Adapter Headers Used**: `<QApplication>`, `<QElapsedTimer>`, `<QPainter>`, `<QTimer>`, `<QWidget>`, `<cstdint>`, `<vector>`
+- **Optional Qt Adapter Headers Used**: `<QAction>`, `<QApplication>`, `<QContextMenuEvent>`, `<QElapsedTimer>`, `<QKeyEvent>`, `<QMenu>`, `<QMouseEvent>`, `<QPainter>`, `<QPoint>`, `<QResizeEvent>`, `<QTimer>`, `<QWidget>`, `<cstdint>`, `<vector>`
 
 ## Specification & Documentation Attributions
 

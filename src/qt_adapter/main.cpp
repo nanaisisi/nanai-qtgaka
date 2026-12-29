@@ -1,6 +1,13 @@
+#include <QAction>
 #include <QApplication>
+#include <QContextMenuEvent>
 #include <QElapsedTimer>
+#include <QKeyEvent>
+#include <QMenu>
+#include <QMouseEvent>
 #include <QPainter>
+#include <QPoint>
+#include <QResizeEvent>
 #include <QTimer>
 #include <QWidget>
 
@@ -17,6 +24,7 @@ public:
     explicit QtGakaViewport(QWidget *parent = nullptr)
         : QWidget(parent),
           core_mem_(nqg_ctx_required_bytes() + nqg_ctx_required_align(), 0U) {
+        setWindowTitle(QStringLiteral("nanai-qtgaka"));
         setAttribute(Qt::WA_TranslucentBackground, true);
         setWindowFlags(Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
         resize(640, 400);
@@ -30,9 +38,9 @@ public:
 
         if (nqg_init(reinterpret_cast<void *>(aligned), nqg_ctx_required_bytes(), &vtable, &ctx_) == NQG_OK) {
             timer_.start();
-            nqg_telemetry_snapshot_t snap{};
-            snap.monotonic_ms = static_cast<std::uint64_t>(timer_.elapsed());
+            nqg_telemetry_snapshot_t snap = makeTelemetrySnapshot();
             (void)nqg_start(ctx_, &snap);
+            pushViewportSize(width(), height());
         }
 
         connect(&tick_timer_, &QTimer::timeout, this, &QtGakaViewport::onTick);
@@ -67,6 +75,10 @@ protected:
                 p.setPen(Qt::white);
                 p.drawRoundedRect(cmd.x, cmd.y, 180, 240, 16, 16);
                 p.drawText(cmd.x + 20, cmd.y + 40, QString("surface %1").arg(cmd.surface_id));
+                p.drawText(
+                    QRect(cmd.x + 16, cmd.y + 184, 148, 44),
+                    Qt::TextWordWrap,
+                    QStringLiteral("Click / DblClick\nDrag / Right-click / Esc"));
             } else if (cmd.kind == NQG_DRAW_BALLOON_TEXT) {
                 const QString text = QString::fromUtf8(
                     reinterpret_cast<const char *>(list->text_pool + cmd.text_offset),
@@ -79,13 +91,118 @@ protected:
         }
     }
 
+    void resizeEvent(QResizeEvent *event) override {
+        QWidget::resizeEvent(event);
+        pushViewportSize(event->size().width(), event->size().height());
+    }
+
+    void mousePressEvent(QMouseEvent *event) override {
+        if (event->button() == Qt::LeftButton) {
+            dragging_ = true;
+            drag_moved_ = false;
+            drag_origin_global_ = event->globalPosition().toPoint();
+            window_origin_ = frameGeometry().topLeft();
+            event->accept();
+            return;
+        }
+        QWidget::mousePressEvent(event);
+    }
+
+    void mouseMoveEvent(QMouseEvent *event) override {
+        if (dragging_ && (event->buttons() & Qt::LeftButton)) {
+            const QPoint delta = event->globalPosition().toPoint() - drag_origin_global_;
+            if (delta.manhattanLength() >= 4) {
+                drag_moved_ = true;
+                move(window_origin_ + delta);
+            }
+            event->accept();
+            return;
+        }
+        QWidget::mouseMoveEvent(event);
+    }
+
+    void mouseReleaseEvent(QMouseEvent *event) override {
+        if (event->button() == Qt::LeftButton && dragging_) {
+            const bool was_click = !drag_moved_;
+            dragging_ = false;
+            drag_moved_ = false;
+            if (was_click && ctx_ != nullptr) {
+                nqg_input_event_t ev{};
+                ev.kind = NQG_INPUT_TAP;
+                ev.x = static_cast<std::int32_t>(event->position().x());
+                ev.y = static_cast<std::int32_t>(event->position().y());
+                ev.scope_id = 0U;
+                (void)nqg_push_input(ctx_, &ev);
+            }
+            event->accept();
+            return;
+        }
+        QWidget::mouseReleaseEvent(event);
+    }
+
+    void mouseDoubleClickEvent(QMouseEvent *event) override {
+        if (event->button() == Qt::LeftButton && ctx_ != nullptr) {
+            nqg_input_event_t ev{};
+            ev.kind = NQG_INPUT_DOUBLE_TAP;
+            ev.x = static_cast<std::int32_t>(event->position().x());
+            ev.y = static_cast<std::int32_t>(event->position().y());
+            ev.scope_id = 0U;
+            (void)nqg_push_input(ctx_, &ev);
+            event->accept();
+            return;
+        }
+        QWidget::mouseDoubleClickEvent(event);
+    }
+
+    void contextMenuEvent(QContextMenuEvent *event) override {
+        QMenu menu(this);
+        QAction *speedAction = menu.addAction(QStringLiteral("Simulate Speed Delta (+10 m/s)"));
+        QAction *quitAction = menu.addAction(QStringLiteral("Quit (Esc)"));
+        QAction *chosen = menu.exec(event->globalPos());
+        if (chosen == speedAction) {
+            sim_speed_mm_per_s_ += 10000;
+            sim_speed_valid_ = true;
+        } else if (chosen == quitAction) {
+            QApplication::quit();
+        }
+    }
+
+    void keyPressEvent(QKeyEvent *event) override {
+        if (event->key() == Qt::Key_Escape) {
+            QApplication::quit();
+            return;
+        }
+        QWidget::keyPressEvent(event);
+    }
+
 private:
+    nqg_telemetry_snapshot_t makeTelemetrySnapshot() const {
+        nqg_telemetry_snapshot_t snap{};
+        snap.monotonic_ms = static_cast<std::uint64_t>(timer_.elapsed());
+        if (sim_speed_valid_) {
+            snap.speed_mm_per_s = sim_speed_mm_per_s_;
+            snap.valid_mask = NQG_TELEMETRY_VALID_SPEED;
+        }
+        return snap;
+    }
+
+    void pushViewportSize(int w, int h) {
+        if (ctx_ == nullptr || w <= 0 || h <= 0) {
+            return;
+        }
+        nqg_input_event_t ev{};
+        ev.kind = NQG_INPUT_VIEWPORT_RESIZE;
+        ev.x = static_cast<std::int32_t>(w);
+        ev.y = static_cast<std::int32_t>(h);
+        ev.scope_id = 0U;
+        (void)nqg_push_input(ctx_, &ev);
+    }
+
     void onTick() {
         if (ctx_ == nullptr) {
             return;
         }
-        nqg_telemetry_snapshot_t snap{};
-        snap.monotonic_ms = static_cast<std::uint64_t>(timer_.elapsed());
+        const nqg_telemetry_snapshot_t snap = makeTelemetrySnapshot();
         (void)nqg_step_tick(ctx_, &snap);
         update();
     }
@@ -95,6 +212,12 @@ private:
     nqg_ctx_t *ctx_ = nullptr;
     QElapsedTimer timer_;
     QTimer tick_timer_;
+    bool dragging_ = false;
+    bool drag_moved_ = false;
+    QPoint drag_origin_global_;
+    QPoint window_origin_;
+    std::int32_t sim_speed_mm_per_s_ = 0;
+    bool sim_speed_valid_ = false;
 };
 
 } // namespace
